@@ -225,7 +225,7 @@ function getMemberInfo() {
           const u = session.user;
           window.__memberId = u.id;
           window.__userId = u.id;
-          resolve({ id: u.id, name: u.user_metadata?.first_name || null });
+          resolve({ id: u.id, name: u.user_metadata?.first_name || String(u.user_metadata?.full_name || u.user_metadata?.name || "").trim().split(/\s+/)[0] || null });
           return;
         }
       }
