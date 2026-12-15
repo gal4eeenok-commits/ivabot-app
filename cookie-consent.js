@@ -1,4 +1,5 @@
 /* IvaBot cookie consent v4 — 18 Oct 2026: marketing consent also loads the Revshare affiliate script (program 6ad4aec4d6c2c9fb2801c367).
+   v5 — 15 Dec 2026: compact card in the bottom-left corner instead of a full-width bar.
    v3 — narrow bar across the bottom — 23 Aug 2026
    Loads GA4, Clarity, Meta Pixel, Reddit Pixel and Revshare only after the visitor agrees.
    Nothing in here runs a tracker before a choice is made.
@@ -178,41 +179,37 @@
     var st = document.createElement("style");
     st.id = "iva-consent-css";
     st.textContent = [
-            ".iva-cc{position:fixed;left:50%;transform:translateX(-50%);bottom:16px;z-index:99999;",
-      "width:calc(100% - 32px);max-width:1000px;box-sizing:border-box;",
-      "background:#fff;border:1px solid rgba(21,20,21,0.10);border-radius:14px;",
-      "box-shadow:0 10px 34px rgba(21,20,21,0.14);padding:14px 18px;",
-      "display:flex;align-items:center;gap:18px;flex-wrap:wrap;",
+      ".iva-cc{position:fixed;left:20px;bottom:20px;z-index:99999;",
+      "width:380px;max-width:calc(100% - 40px);box-sizing:border-box;",
+      "background:#fff;border:1px solid rgba(21,20,21,0.10);border-radius:16px;",
+      "box-shadow:0 12px 40px rgba(21,20,21,0.16);padding:20px 20px 16px;",
       "font-family:'DM Sans',system-ui,sans-serif;color:" + DARK + ";}",
-      ".iva-cc-text{flex:1 1 340px;min-width:0;}",
-      ".iva-cc h2{font-size:14px;font-weight:600;margin:0 0 3px;letter-spacing:-0.01em;}",
-      ".iva-cc p{font-size:13px;line-height:1.5;color:" + MUTED + ";margin:0;}",
+      ".iva-cc h2{font-size:15px;font-weight:600;margin:0 0 6px;letter-spacing:-0.01em;}",
+      ".iva-cc p{font-size:13px;line-height:1.55;color:" + MUTED + ";margin:0;}",
       ".iva-cc a{color:" + ACCENT + ";text-decoration:none;}",
       ".iva-cc a:hover{text-decoration:underline;}",
-      ".iva-cc-actions{display:flex;flex-direction:column;align-items:stretch;gap:6px;flex-shrink:0;}",
-      ".iva-cc-row{display:flex;gap:8px;align-items:center;flex-shrink:0;}",
-      ".iva-cc-btn{border-radius:10px;padding:9px 16px;font-family:inherit;white-space:nowrap;",
+      ".iva-cc-actions{margin-top:16px;display:flex;flex-direction:column;gap:10px;}",
+      ".iva-cc-row{display:flex;gap:8px;align-items:center;}",
+      ".iva-cc-btn{flex:1 1 0;border-radius:10px;padding:10px 14px;font-family:inherit;white-space:nowrap;",
       "font-size:13.5px;font-weight:600;cursor:pointer;border:1px solid rgba(21,20,21,0.16);",
       "background:#fff;color:" + DARK + ";transition:background .15s,border-color .15s;}",
       ".iva-cc-btn:hover{background:#f5f4fd;}",
       ".iva-cc-btn.primary{background:" + DARK + ";color:#fff;border-color:" + DARK + ";}",
       ".iva-cc-btn.primary:hover{background:#333;}",
-      ".iva-cc-link{flex-shrink:0;text-align:center;}",
-      ".iva-cc-link button{background:none;border:none;padding:0;font-family:inherit;font-size:13px;",
+      ".iva-cc-link{text-align:center;}",
+      ".iva-cc-link button{background:none;border:none;padding:2px 0;font-family:inherit;font-size:13px;",
       "color:" + MUTED + ";cursor:pointer;text-decoration:underline;white-space:nowrap;}",
-      ".iva-cc.prefs{display:block;max-width:460px;padding:22px 22px 18px;}",
+      ".iva-cc.prefs{width:420px;padding:22px 22px 18px;}",
       ".iva-cc.prefs h2{font-size:16px;margin-bottom:8px;}",
       ".iva-cc.prefs .iva-cc-row{margin-top:14px;}",
-      ".iva-cc.prefs .iva-cc-btn{flex:1 1 0;}",
       ".iva-cc-opt{display:flex;align-items:flex-start;gap:10px;padding:12px 0;border-top:1px solid #f1eef7;}",
       ".iva-cc-opt:first-of-type{border-top:none;}",
-      ".iva-cc-opt input{margin-top:3px;width:16px;height:16px;accent-color:" + ACCENT + ";cursor:pointer;}",
+      ".iva-cc-opt input{margin-top:3px;width:16px;height:16px;flex-shrink:0;accent-color:" + ACCENT + ";cursor:pointer;}",
       ".iva-cc-opt input:disabled{cursor:default;opacity:.6;}",
       ".iva-cc-opt label{font-size:13.5px;font-weight:600;cursor:pointer;}",
       ".iva-cc-opt span{display:block;font-size:12.5px;font-weight:400;color:" + MUTED + ";line-height:1.5;margin-top:2px;}",
-      "@media(max-width:760px){.iva-cc{left:8px;right:8px;bottom:8px;transform:none;width:auto;max-width:none;",
-      "display:block;padding:16px;}.iva-cc-actions{margin-top:12px;}.iva-cc-btn{flex:1 1 0;}",
-      ".iva-cc-link{margin-top:4px;}}"
+      "@media(max-width:480px){.iva-cc,.iva-cc.prefs{left:10px;right:10px;bottom:10px;width:auto;max-width:none;",
+      "padding:16px 16px 12px;max-height:calc(100vh - 20px);overflow-y:auto;}.iva-cc-actions{margin-top:14px;gap:8px;}}"
     ].join("");
     document.head.appendChild(st);
   }
@@ -307,5 +304,5 @@
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start);
   else start();
 
-  console.log("[iva-consent] v4 ready");
+  console.log("[iva-consent] v5 ready");
 })();
