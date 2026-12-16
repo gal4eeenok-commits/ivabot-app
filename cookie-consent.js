@@ -179,7 +179,7 @@
     var st = document.createElement("style");
     st.id = "iva-consent-css";
     st.textContent = [
-      ".iva-cc{position:fixed;left:20px;bottom:20px;z-index:99999;",
+      ".iva-cc{position:fixed;left:20px;bottom:20px;z-index:2147483647;",
       "width:380px;max-width:calc(100% - 40px);box-sizing:border-box;",
       "background:#fff;border:1px solid rgba(21,20,21,0.10);border-radius:16px;",
       "box-shadow:0 12px 40px rgba(21,20,21,0.16);padding:20px 20px 16px;",
