@@ -12,23 +12,24 @@
 (function() {
 "use strict";
 
-console.log("[IvaBot] ai-readiness.js v4.2 loaded");
+console.log("[IvaBot] ai-readiness.js v4.3 loaded");
 
 /* ═══ ADAPTIVE WEIGHTS BY PAGE TYPE ═══
    Rows summed to 100 before v4.2. v4.2: llms.txt is a low-impact extra (major AI engines do not read it),
    so its weight is 0 everywhere (still shown in the report as Optional). calculateScore() rescales each row to 100, which shares the freed points
    across the other checks in their original proportions. Raw row values still drive the priority labels.
+   v4.3: Schema.org markup is Optional (weight 0, still shown); Organization schema is its own Nice-to-have check (weight 3).
    Order: schema, faq, llms, bots, qa, og, author, dates, citations, statistics, extractable, tldr, tables, howto
 */
 const WEIGHTS_BY_TYPE = {
-  homepage: { schema: 15, faq: 12, llms: 0,  bots: 11, qa: 5,  og: 10, author: 4,  dates: 0,  citations: 4,  statistics: 7,  extractable: 6, tldr: 6, tables: 3, howto: 2 },
-  about:    { schema: 12, faq: 0,  llms: 0,  bots: 11, qa: 4,  og: 13, author: 19, dates: 4,  citations: 4,  statistics: 7,  extractable: 7, tldr: 6, tables: 1, howto: 2 },
-  article:  { schema: 15, faq: 0,  llms: 0,  bots: 7,  qa: 7,  og: 13, author: 15, dates: 10, citations: 7,  statistics: 7,  extractable: 8, tldr: 5, tables: 1, howto: 1 },
-  product:  { schema: 18, faq: 7,  llms: 0,  bots: 8,  qa: 4,  og: 15, author: 4,  dates: 7,  citations: 7,  statistics: 7,  extractable: 6, tldr: 5, tables: 4, howto: 1 },
-  pricing:  { schema: 17, faq: 15, llms: 0,  bots: 8,  qa: 7,  og: 10, author: 4,  dates: 0,  citations: 6,  statistics: 8,  extractable: 5, tldr: 5, tables: 6, howto: 1 },
-  docs:     { schema: 10, faq: 7,  llms: 0,  bots: 8,  qa: 18, og: 7,  author: 7,  dates: 6,  citations: 7,  statistics: 4,  extractable: 6, tldr: 4, tables: 2, howto: 4 },
-  contact:  { schema: 19, faq: 0,  llms: 0,  bots: 8,  qa: 4,  og: 13, author: 10, dates: 4,  citations: 0,  statistics: 19, extractable: 5, tldr: 6, tables: 3, howto: 2 },
-  other:    { schema: 15, faq: 10, llms: 0,  bots: 11, qa: 8,  og: 7,  author: 5,  dates: 4,  citations: 4,  statistics: 8,  extractable: 6, tldr: 5, tables: 3, howto: 2 },
+  homepage: { schema: 0,  faq: 12, llms: 0,  bots: 11, qa: 5,  og: 10, author: 4,  dates: 0,  citations: 4,  statistics: 7,  extractable: 6, tldr: 6, tables: 3, howto: 2, org: 3 },
+  about:    { schema: 0,  faq: 0,  llms: 0,  bots: 11, qa: 4,  og: 13, author: 19, dates: 4,  citations: 4,  statistics: 7,  extractable: 7, tldr: 6, tables: 1, howto: 2, org: 3 },
+  article:  { schema: 0,  faq: 0,  llms: 0,  bots: 7,  qa: 7,  og: 13, author: 15, dates: 10, citations: 7,  statistics: 7,  extractable: 8, tldr: 5, tables: 1, howto: 1, org: 3 },
+  product:  { schema: 0,  faq: 7,  llms: 0,  bots: 8,  qa: 4,  og: 15, author: 4,  dates: 7,  citations: 7,  statistics: 7,  extractable: 6, tldr: 5, tables: 4, howto: 1, org: 3 },
+  pricing:  { schema: 0,  faq: 15, llms: 0,  bots: 8,  qa: 7,  og: 10, author: 4,  dates: 0,  citations: 6,  statistics: 8,  extractable: 5, tldr: 5, tables: 6, howto: 1, org: 3 },
+  docs:     { schema: 0,  faq: 7,  llms: 0,  bots: 8,  qa: 18, og: 7,  author: 7,  dates: 6,  citations: 7,  statistics: 4,  extractable: 6, tldr: 4, tables: 2, howto: 4, org: 3 },
+  contact:  { schema: 0,  faq: 0,  llms: 0,  bots: 8,  qa: 4,  og: 13, author: 10, dates: 4,  citations: 0,  statistics: 19, extractable: 5, tldr: 6, tables: 3, howto: 2, org: 3 },
+  other:    { schema: 0,  faq: 10, llms: 0,  bots: 11, qa: 8,  og: 7,  author: 5,  dates: 4,  citations: 4,  statistics: 8,  extractable: 6, tldr: 5, tables: 3, howto: 2, org: 3 },
 };
 
 
@@ -758,6 +759,9 @@ function calculateCheckQuality(checkName, check) {
       if (check.has_faq_section) return 0.2;
       return 0;
 
+    case "org":
+      return check && check.found ? 1 : 0;
+
     case "llms":
       if (!check.found) return 0;
       if (!check.valid) return 0.4;
@@ -837,6 +841,7 @@ function calculateScore(checks, pageType) {
     schema: "schema",
     faq: "faq_schema",
     llms: "llms_txt",
+    org: "organization",
     bots: "ai_bots",
     qa: "qa_patterns",
     og: "open_graph",
@@ -895,6 +900,10 @@ function parse(rawHtml, pageUrl, robotsContent, llmsContent, pageType) {
     tables: checkComparisonTables(rawHtml),
     howto: checkHowToSchema(rawHtml),
   };
+
+  /* v4.3: Organization schema as its own check (Organization or a common subtype) */
+  const _orgTypes = ["Organization", "Corporation", "LocalBusiness", "OnlineBusiness", "OnlineStore", "NGO", "EducationalOrganization", "NewsMediaOrganization", "MedicalOrganization", "ProfessionalService", "Store"];
+  checks.organization = { found: (checks.schema.types || []).some(t => _orgTypes.includes(t)) };
 
   const scoreResult = calculateScore(checks, pageType);
   const score = scoreResult.score;
