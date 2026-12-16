@@ -889,7 +889,14 @@ const gStr=async()=>{
       bot(<div><div style={{marginBottom:6}}>Not enough credits to build content.</div><div style={{color:C.muted,fontSize:12}}>Buy more credits to continue. <a href="/dashboard#buy-credits" style={{color:C.accent,fontWeight:600,textDecoration:"underline"}}>Buy credits</a></div></div>);
       return;
     }
-  } catch(e){console.warn("[CB] charge_credit error:",e);}
+    if(!_ch||_ch.ok!==true) throw new Error("the wallet gave no confirmation");
+  } catch(e){
+    /* Dec 2026: the structure is built only on a confirmed charge. Before, a network error here went on
+       to a free run; the server now refuses Claude calls that no credit pays for, so it would fail later anyway. */
+    console.warn("[CB] charge_credit error:",e);
+    bot("The credit could not be taken just now, so nothing was built. Try again in a moment.");
+    return;
+  }
   mk("cf");setStep("sl");
   window.scrollTo({top:0,behavior:"smooth"});
   sPLoad("Building SEO structure...");startLoading(LST);sTyp(true);
