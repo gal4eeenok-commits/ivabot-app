@@ -688,6 +688,8 @@ const AI_CHECK_LABELS = {
   schema: "Schema.org markup",
   faq: "FAQ schema",
   llms: "llms.txt file",
+  org: "Organization schema",
+  refdomains: "Referring domains",
   bots: "AI crawlers access",
   qa: "Question patterns",
   og: "Open Graph tags",
@@ -714,6 +716,8 @@ function analyzeAIReadiness(aiResult, pageType) {
     schema: checks.schema.found && checks.schema.malformed_blocks === 0,
     faq: checks.faq_schema.status === "good" || checks.faq_schema.status === "partial_match",
     llms: checks.llms_txt.found && checks.llms_txt.valid,
+    org: !!(checks.organization && checks.organization.found),
+    refdomains: !!(checks.referring_domains && typeof checks.referring_domains.count === "number" && checks.referring_domains.count >= 10),
     bots: checks.ai_bots.all_allowed === true,
     qa: (checks.qa_patterns.total || 0) + (checks.qa_patterns.heading_questions || 0) >= 3,
     og: checks.open_graph.status === "complete" || checks.open_graph.status === "good",
@@ -733,10 +737,11 @@ function analyzeAIReadiness(aiResult, pageType) {
   }
 
   /* Iterate all 14 checks but only include those with weight > 0 for this page type */
-  const checkOrder = ["schema", "faq", "bots", "qa", "og", "author", "dates", "citations", "statistics", "extractable", "tldr", "tables", "howto", "llms"]; /* llms.txt last: low-impact extra */
+  const checkOrder = ["refdomains", "faq", "bots", "qa", "og", "author", "dates", "citations", "statistics", "extractable", "tldr", "tables", "howto", "org", "schema", "llms"]; /* low-impact extras last: Organization (Nice to have), then Schema.org and llms.txt (Optional) */
   for (const checkName of checkOrder) {
     const weight = weights[checkName] || 0;
-    if (weight === 0 && checkName !== "llms") continue; /* llms.txt is shown as Optional even though it scores 0 */ /* not relevant for this page type */
+    if (checkName === "refdomains" && !(checks.referring_domains && typeof checks.referring_domains.count === "number")) continue; /* not fetched (e.g. Content Coverage) or the lookup failed */
+    if (weight === 0 && checkName !== "llms" && checkName !== "schema") continue; /* llms.txt and Schema.org are shown as Optional even though they score 0 */ /* not relevant for this page type */
 
     /* Special: hide HowTo check entirely if page has no step content (not_applicable) */
     if (checkName === "howto" && checks.howto && checks.howto.status === "not_applicable") continue;
@@ -755,7 +760,7 @@ function analyzeAIReadiness(aiResult, pageType) {
         title: label,
         check: checkName,
         priority: aiReadinessPriority(checkName, weight),
-        why: aiReadinessWhy(checkName, pageType),
+        why: (checkName === "refdomains" && checks.referring_domains) ? ("**" + checks.referring_domains.count.toLocaleString() + (checks.referring_domains.count === 1 ? " website links" : " websites link") + " to your site.** " + aiReadinessWhy(checkName, pageType).replace(/^\*\*[^*]+\*\*\s*/, "") + " Aim for 10 or more.") : aiReadinessWhy(checkName, pageType),
         suggestions: aiReadinessSuggestions(checkName),
         links: aiReadinessLinks(checkName),
         showCopy: false,
@@ -777,13 +782,16 @@ function analyzeAIReadiness(aiResult, pageType) {
 }
 
 function mapCheckKey(checkName) {
-  const map = { schema: "schema", faq: "faq_schema", llms: "llms_txt", bots: "ai_bots", qa: "qa_patterns", og: "open_graph", author: "author", dates: "dates", citations: "citations", statistics: "statistics", extractable: "extractable", tldr: "tldr", tables: "tables", howto: "howto" };
+  const map = { schema: "schema", faq: "faq_schema", llms: "llms_txt", org: "organization", refdomains: "referring_domains", bots: "ai_bots", qa: "qa_patterns", og: "open_graph", author: "author", dates: "dates", citations: "citations", statistics: "statistics", extractable: "extractable", tldr: "tldr", tables: "tables", howto: "howto" };
   return map[checkName] || checkName;
 }
 
 function aiReadinessPriority(checkName, weight) {
   /* Critical if check has high weight (>= 15), important if moderate (>= 8), nice if low */
   if (checkName === "llms") return "optional";
+  if (checkName === "schema") return "optional";
+  if (checkName === "org") return "nice";
+  if (checkName === "refdomains") return "important";
   if (checkName === "citations") return "nice";
   if (weight >= 15) return "critical";
   if (weight >= 8) return "important";
@@ -797,6 +805,10 @@ function aiReadinessGoodContent(checkName, check) {
       return <div style={{ fontSize: 12, color: C.muted }}>Found {check.valid_blocks} valid schema block{check.valid_blocks === 1 ? "" : "s"}: {(check.types || []).slice(0, 3).join(", ")}{check.types?.length > 3 ? "..." : ""}</div>;
     case "faq":
       return <div style={{ fontSize: 12, color: C.muted }}>FAQ schema matches {check.matched_questions} of {check.html_questions_count} questions on page</div>;
+    case "refdomains":
+      return <div style={{ fontSize: 12, color: C.muted }}>{check.count.toLocaleString()} websites link to your site: AI engines see you mentioned across the web</div>;
+    case "org":
+      return <div style={{ fontSize: 12, color: C.muted }}>Organization schema found: AI tools can read who runs the site</div>;
     case "llms":
       return <div style={{ fontSize: 12, color: C.muted }}>llms.txt found ({check.length} chars, {check.has_sections} sections)</div>;
     case "bots":
@@ -828,7 +840,9 @@ function aiReadinessGoodContent(checkName, check) {
 function aiReadinessWhy(checkName, pageType) {
   /* Short "why this matters" — 1-2 sentences, with term definition in bold */
   const why = {
-    schema: "**Schema.org is special code that tells AI what your page is about.** Without it, AI search tools may skip you when answering user questions.",
+    schema: "**Schema.org is code that describes your page for search engines** (Article, Product, SoftwareApplication). It is optional and does not affect your score: AI assistants read the visible text of the page, and markup is a small extra on top.",
+    refdomains: "**Referring domains are the other websites that link to your site.** AI engines like ChatGPT, Perplexity and Google AI cite brands they see mentioned across the web, so this is one of the strongest AI visibility signals. Quality matters more than count: links and mentions on trusted sites in your niche, reviews, directories and press count most.",
+    org: "**Organization schema tells AI tools who runs the site**: your brand name, website, logo and social profiles. Nice to have: it helps assistants connect your brand to your site, but it is a small signal.",
     faq: "**FAQ schema marks Q&A pairs on your page so AI can find them.** Pages with FAQ schema are more likely to be quoted in ChatGPT or Perplexity answers.",
     llms: "**llms.txt is an optional text file that lists the key pages of your site for AI tools.** It does not affect your score: major AI engines like ChatGPT, Google and Perplexity do not rely on it today. Add it only if you want to, your page is fine without it.",
     bots: "**AI crawlers are bots like GPTBot and ClaudeBot that read your site for AI search.** If your robots.txt blocks them, ChatGPT and Perplexity won't recommend you.",
@@ -849,8 +863,10 @@ function aiReadinessWhy(checkName, pageType) {
 function aiReadinessSuggestions(checkName) {
   /* Concrete actionable suggestions */
   const sug = {
-    schema: ["Add schema that describes the page itself: Article for posts, SoftwareApplication or Product for what you sell", "Add WebSite schema for your homepage", "Validate your markup with Google's Rich Results Test", "Optional: Organization schema with your name, URL and logo"],
+    schema: ["Add schema that describes the page itself: Article for posts, SoftwareApplication or Product for what you sell", "Add WebSite schema for your homepage", "Validate your markup with Google's Rich Results Test"],
     faq: ["Add a FAQ section to your page with real questions users ask", "Wrap each Q&A pair in FAQPage JSON-LD schema", "Make sure schema text matches the visible text exactly", "Validate with Google Rich Results Test"],
+    refdomains: ["Collect reviews on the platforms your customers use (Google, Trustpilot, G2, niche review sites)", "Get listed in trusted directories and roundups of your niche", "Earn mentions in articles, podcasts and expert quotes on sites your customers read", "Ask partners, suppliers and customers to link to you", "Find pages that mention your brand without a link and ask for one"],
+    org: ["Add Organization JSON-LD to your homepage (or site-wide) with name, url and logo", "Add sameAs links to your official social profiles", "Validate with Google's Rich Results Test"],
     llms: ["Create a /llms.txt file in your site root", "Format: # Site Name on first line, > Short description, then ## sections with key links", "See llmstxt.org for the spec and examples"],
     bots: ["Check your robots.txt file at /robots.txt", "Make sure it doesn't block GPTBot, ClaudeBot, PerplexityBot, Google-Extended, anthropic-ai, ChatGPT-User, OAI-SearchBot, CCBot", "If you want maximum AI visibility, allow all of these"],
     qa: ["Add 3+ heading-style questions to your page (e.g., \"What is X?\", \"How does Y work?\")", "Use H2 or H3 tags for questions", "Answer each question clearly in 1-3 sentences below"],
@@ -877,6 +893,12 @@ function aiReadinessLinks(checkName) {
     faq: [
       { label: "Google guide: FAQ schema", url: "https://developers.google.com/search/docs/appearance/structured-data/faqpage" },
       { label: "Google Rich Results Test (validator)", url: "https://search.google.com/test/rich-results" },
+    ],
+    refdomains: [
+      { label: "Google: how links help search", url: "https://developers.google.com/search/docs/crawling-indexing/links-crawlable" },
+    ],
+    org: [
+      { label: "Google: Organization structured data", url: "https://developers.google.com/search/docs/appearance/structured-data/organization" },
     ],
     llms: [
       { label: "llms.txt — official spec", url: "https://llmstxt.org" },
@@ -2013,6 +2035,16 @@ function AIReadinessTool({ onHome, memberName: mn }) {
     }
     setSR(false); setAuditData(null); sPLoad("Analyzing your page...");
     try {
+      /* v4.22: referring domains for the whole site (backlinks/summary, about $0.024; Core on the same host within 15 min answers from the cache). Runs alongside the page fetch. */
+      const _rdP = (async () => {
+        try {
+          const _rdHost = new URL(url).hostname.replace(/^www\./, "");
+          const r = await fetch(DFS_PROXY, { method: "POST", headers: { "Content-Type": "application/json", "Authorization": "Bearer " + (await ivaAuthToken()) }, body: JSON.stringify({ mode: "backlinks_summary", target: _rdHost }) });
+          if (!r || !r.ok) return null;
+          const j = await r.json();
+          return (j && typeof j.referring_domains_count === "number") ? j.referring_domains_count : null;
+        } catch (e) { console.log("[AIR] referring domains", e); return null; }
+      })();
       let origin = ""; try { origin = new URL(url).origin; } catch (e) {}
       const [htmlRes, robotsRes, llmsRes] = await Promise.allSettled([
         fetch(CORS_PROXY, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ url }) }),
@@ -2037,7 +2069,9 @@ function AIReadinessTool({ onHome, memberName: mn }) {
       } catch (e) {}
 
       if (!(window.AIReadiness && typeof window.AIReadiness.parse === "function")) throw new Error("AI Readiness engine not loaded");
-      const aiResult = window.AIReadiness.parse(rawHtml, url, robotsContent, llmsContent, pageType);
+      let _refDomains = null; try { _refDomains = await _rdP; } catch (e) {}
+      console.log("[AIR] referring domains:", _refDomains);
+      const aiResult = window.AIReadiness.parse(rawHtml, url, robotsContent, llmsContent, pageType, { referringDomains: _refDomains });
       const aiReadiness = analyzeAIReadiness(aiResult, pageType);
       console.log("[AIR] AI Readiness:", aiReadiness.score + "/100", "type=" + aiReadiness.pageType, "good=" + aiReadiness.aiGood.length + "/" + aiReadiness.total);
 
