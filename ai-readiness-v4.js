@@ -5,35 +5,32 @@
    Use: window.AIReadiness.parse(rawHtml, pageUrl, robotsTxt, llmsTxt, pageType) → returns { checks, score, summary, weights_used }
    pageType is optional — falls back to "other" weights if not provided or unknown.
    v4 additions: extractable (passages 100-180 words), tldr (summary near top), tables (comparison tables), howto (HowTo schema when step content exists)
+   v4.2: llms.txt weight lowered to 2 (rows rescaled to 100), Organization schema bonus inside the schema check lowered 0.2 -> 0.05.
    v4.1: checkExtractablePassages also returns top-3 passage texts (passages[]) for the "quotable passages" preview — count/status/score unchanged.
    Loaded BEFORE content-coverage.js. Exposes window.AIReadiness namespace.
 */
 (function() {
 "use strict";
 
-console.log("[IvaBot] ai-readiness.js v4 loaded");
+console.log("[IvaBot] ai-readiness.js v4.2 loaded");
 
 /* ═══ ADAPTIVE WEIGHTS BY PAGE TYPE ═══
-   Each row sums to exactly 100. Used by calculateScore() based on pageType param.
+   Rows summed to 100 before v4.2. v4.2: llms.txt is a low-impact extra (major AI engines do not read it),
+   so its weight is 2 everywhere. calculateScore() rescales each row to 100, which shares the freed points
+   across the other checks in their original proportions. Raw row values still drive the priority labels.
    Order: schema, faq, llms, bots, qa, og, author, dates, citations, statistics, extractable, tldr, tables, howto
 */
 const WEIGHTS_BY_TYPE = {
-  homepage: { schema: 15, faq: 12, llms: 15, bots: 11, qa: 5,  og: 10, author: 4,  dates: 0,  citations: 4,  statistics: 7,  extractable: 6, tldr: 6, tables: 3, howto: 2 },
-  about:    { schema: 12, faq: 0,  llms: 10, bots: 11, qa: 4,  og: 13, author: 19, dates: 4,  citations: 4,  statistics: 7,  extractable: 7, tldr: 6, tables: 1, howto: 2 },
-  article:  { schema: 15, faq: 0,  llms: 4,  bots: 7,  qa: 7,  og: 13, author: 15, dates: 10, citations: 7,  statistics: 7,  extractable: 8, tldr: 5, tables: 1, howto: 1 },
-  product:  { schema: 18, faq: 7,  llms: 7,  bots: 8,  qa: 4,  og: 15, author: 4,  dates: 7,  citations: 7,  statistics: 7,  extractable: 6, tldr: 5, tables: 4, howto: 1 },
-  pricing:  { schema: 17, faq: 15, llms: 8,  bots: 8,  qa: 7,  og: 10, author: 4,  dates: 0,  citations: 6,  statistics: 8,  extractable: 5, tldr: 5, tables: 6, howto: 1 },
-  docs:     { schema: 10, faq: 7,  llms: 10, bots: 8,  qa: 18, og: 7,  author: 7,  dates: 6,  citations: 7,  statistics: 4,  extractable: 6, tldr: 4, tables: 2, howto: 4 },
-  contact:  { schema: 19, faq: 0,  llms: 7,  bots: 8,  qa: 4,  og: 13, author: 10, dates: 4,  citations: 0,  statistics: 19, extractable: 5, tldr: 6, tables: 3, howto: 2 },
-  other:    { schema: 15, faq: 10, llms: 12, bots: 11, qa: 8,  og: 7,  author: 5,  dates: 4,  citations: 4,  statistics: 8,  extractable: 6, tldr: 5, tables: 3, howto: 2 },
+  homepage: { schema: 15, faq: 12, llms: 2,  bots: 11, qa: 5,  og: 10, author: 4,  dates: 0,  citations: 4,  statistics: 7,  extractable: 6, tldr: 6, tables: 3, howto: 2 },
+  about:    { schema: 12, faq: 0,  llms: 2,  bots: 11, qa: 4,  og: 13, author: 19, dates: 4,  citations: 4,  statistics: 7,  extractable: 7, tldr: 6, tables: 1, howto: 2 },
+  article:  { schema: 15, faq: 0,  llms: 2,  bots: 7,  qa: 7,  og: 13, author: 15, dates: 10, citations: 7,  statistics: 7,  extractable: 8, tldr: 5, tables: 1, howto: 1 },
+  product:  { schema: 18, faq: 7,  llms: 2,  bots: 8,  qa: 4,  og: 15, author: 4,  dates: 7,  citations: 7,  statistics: 7,  extractable: 6, tldr: 5, tables: 4, howto: 1 },
+  pricing:  { schema: 17, faq: 15, llms: 2,  bots: 8,  qa: 7,  og: 10, author: 4,  dates: 0,  citations: 6,  statistics: 8,  extractable: 5, tldr: 5, tables: 6, howto: 1 },
+  docs:     { schema: 10, faq: 7,  llms: 2,  bots: 8,  qa: 18, og: 7,  author: 7,  dates: 6,  citations: 7,  statistics: 4,  extractable: 6, tldr: 4, tables: 2, howto: 4 },
+  contact:  { schema: 19, faq: 0,  llms: 2,  bots: 8,  qa: 4,  og: 13, author: 10, dates: 4,  citations: 0,  statistics: 19, extractable: 5, tldr: 6, tables: 3, howto: 2 },
+  other:    { schema: 15, faq: 10, llms: 2,  bots: 11, qa: 8,  og: 7,  author: 5,  dates: 4,  citations: 4,  statistics: 8,  extractable: 6, tldr: 5, tables: 3, howto: 2 },
 };
 
-/* Verify all rows sum to 100 — assert at load time */
-Object.keys(WEIGHTS_BY_TYPE).forEach(type => {
-  const w = WEIGHTS_BY_TYPE[type];
-  const sum = w.schema + w.faq + w.llms + w.bots + w.qa + w.og + w.author + w.dates + w.citations + w.statistics + w.extractable + w.tldr + w.tables + w.howto;
-  if (sum !== 100) console.warn("[IvaBot] AI Readiness weights for", type, "sum to", sum, "expected 100");
-});
 
 /* Map common page type aliases to canonical types */
 function normalizePageType(rawType) {
@@ -748,8 +745,8 @@ function calculateCheckQuality(checkName, check) {
   switch (checkName) {
     case "schema":
       if (!check.found) return 0;
-      let s = 0.4; // base for any schema
-      if (check.has_organization) s += 0.2;
+      let s = 0.55; // base for any schema
+      if (check.has_organization) s += 0.05; // v4.2: Organization is a small bonus, not a big penalty when missing
       if (check.has_software || check.has_product || check.has_article) s += 0.25;
       if (check.malformed_blocks === 0) s += 0.15;
       return Math.min(s, 1);
@@ -853,13 +850,19 @@ function calculateScore(checks, pageType) {
     howto: "howto",
   };
 
+  /* v4.2: rescale the row so it always totals 100 */
+  let rowSum = 0;
+  for (const k in weights) rowSum += weights[k];
+  const scale = rowSum > 0 ? 100 / rowSum : 1;
+
   let score = 0;
   const breakdown = {};
   for (const checkName in weights) {
     const check = checks[checkKeys[checkName]];
     const quality = calculateCheckQuality(checkName, check);
-    const weighted = quality * weights[checkName];
-    breakdown[checkName] = { quality: Math.round(quality * 100) / 100, weight: weights[checkName], earned: Math.round(weighted * 10) / 10 };
+    const effWeight = weights[checkName] * scale;
+    const weighted = quality * effWeight;
+    breakdown[checkName] = { quality: Math.round(quality * 100) / 100, weight: Math.round(effWeight * 10) / 10, earned: Math.round(weighted * 10) / 10 };
     score += weighted;
   }
 

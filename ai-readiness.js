@@ -733,7 +733,7 @@ function analyzeAIReadiness(aiResult, pageType) {
   }
 
   /* Iterate all 14 checks but only include those with weight > 0 for this page type */
-  const checkOrder = ["schema", "faq", "llms", "bots", "qa", "og", "author", "dates", "citations", "statistics", "extractable", "tldr", "tables", "howto"];
+  const checkOrder = ["schema", "faq", "bots", "qa", "og", "author", "dates", "citations", "statistics", "extractable", "tldr", "tables", "howto", "llms"]; /* llms.txt last: low-impact extra */
   for (const checkName of checkOrder) {
     const weight = weights[checkName] || 0;
     if (weight === 0) continue; /* not relevant for this page type */
@@ -849,7 +849,7 @@ function aiReadinessWhy(checkName, pageType) {
 function aiReadinessSuggestions(checkName) {
   /* Concrete actionable suggestions */
   const sug = {
-    schema: ["Add Organization schema with your name, URL, logo, and description", "If you sell software/products, add SoftwareApplication or Product schema", "Add WebSite schema for your homepage", "Validate your markup with Google's Rich Results Test"],
+    schema: ["Add schema that describes the page itself: Article for posts, SoftwareApplication or Product for what you sell", "Add WebSite schema for your homepage", "Validate your markup with Google's Rich Results Test", "Optional: Organization schema with your name, URL and logo"],
     faq: ["Add a FAQ section to your page with real questions users ask", "Wrap each Q&A pair in FAQPage JSON-LD schema", "Make sure schema text matches the visible text exactly", "Validate with Google Rich Results Test"],
     llms: ["Create a /llms.txt file in your site root", "Format: # Site Name on first line, > Short description, then ## sections with key links", "See llmstxt.org for the spec and examples"],
     bots: ["Check your robots.txt file at /robots.txt", "Make sure it doesn't block GPTBot, ClaudeBot, PerplexityBot, Google-Extended, anthropic-ai, ChatGPT-User, OAI-SearchBot, CCBot", "If you want maximum AI visibility, allow all of these"],
