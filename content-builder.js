@@ -1,7 +1,7 @@
-/* IvaBot Content Builder v74 — replaced the "Try Another Tool" button with the "Dashboard" button (links to https://ivabot.xyz/dashboard, opens in new tab), matching Core Audit and AI Readiness. v73 — brand guide upload (read file, 15K limit, send to GPT) */
+/* IvaBot Content Builder v76 — a failed structure build returns its credit through credit-refund. v74 — replaced the "Try Another Tool" button with the "Dashboard" button (links to https://ivabot.xyz/dashboard, opens in new tab), matching Core Audit and AI Readiness. v73 — brand guide upload (read file, 15K limit, send to GPT) */
 (function() {
 const{useState,useRef,useEffect,useCallback}=React;
-console.log("[IvaBot] content-builder.js v75 loaded");
+console.log("[IvaBot] content-builder.js v76 loaded");
 
 /* Phase 3: persist the finished Builder result so a reload restores it (no re-run, no credit).
    bd (brief) and contentHtml (article HTML) are plain JSON; the JSX is built at render time. */
@@ -879,6 +879,7 @@ const gStr=async()=>{
   /* Check credits before generating structure */
   const memberId=getMemberId();
   /* Charge 1 credit up front (unified wallet). Abort only if the wallet confirms insufficient. */
+  let _cbLedger=null;
   try {
     const _isU=/^[0-9a-f]{8}-/.test(memberId||"");
     const _chB=_isU?{p_user_id:memberId,p_action:"content_builder",p_cost:1}:{p_member_id:memberId,p_action:"content_builder",p_cost:1};
@@ -890,6 +891,7 @@ const gStr=async()=>{
       return;
     }
     if(!_ch||_ch.ok!==true) throw new Error("the wallet gave no confirmation");
+    _cbLedger=_ch.ledger_id||null;
   } catch(e){
     /* Dec 2026: the structure is built only on a confirmed charge. Before, a network error here went on
        to a free run; the server now refuses Claude calls that no credit pays for, so it would fail later anyway. */
@@ -953,7 +955,21 @@ const gStr=async()=>{
       console.log("[CB] run recorded");
     }catch(e){console.error("[CB] run record error:",e);}
     bot(<div><div style={{marginBottom:6}}>Your SEO structure is ready! {isMobile?"Switch to the Brief tab.":"Check the brief on the right."}</div><div style={{marginBottom:6}}>I recommend <strong>{briefData.contentLength}</strong> for this page.</div><div style={{color:C.muted,fontSize:12}}>You can ask me to edit the structure, or click "Generate Content" when ready.</div></div>);
-  } catch(err){console.error("[CB] gStr error:",err);stopLoading();sTyp(false);sPLoad(null);bot("Something went wrong. Please try again.");}
+  } catch(err){
+    console.error("[CB] gStr error:",err);stopLoading();sTyp(false);sPLoad(null);
+    /* v76 (Dec 2026): the structure failed after the credit was taken, so give that exact charge back
+       through credit-refund (checks the token, the owner, 60 min, once only). */
+    let _back=false;
+    if(_cbLedger){
+      try{
+        const _rr=await fetch("https://empuzslozakbicmenxfo.supabase.co/functions/v1/credit-refund",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+(await ivaAuthToken()),"apikey":SUPABASE_KEY},body:JSON.stringify({ledger_id:_cbLedger,reason:"cb_structure_failed"})});
+        const _rj=await _rr.json().catch(()=>null);
+        console.log("[CB] credit-refund:",_rj);
+        _back=!!(_rj&&_rj.ok);
+      }catch(e){console.warn("[CB] credit-refund error:",e);}
+    }
+    bot(_back?"Something went wrong, so nothing was built. Your credit was returned. Please try again.":"Something went wrong. Please try again.");
+  }
 };
 
 /* ═══ GENERATE CONTENT ═══ */
