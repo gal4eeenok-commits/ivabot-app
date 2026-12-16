@@ -19,7 +19,7 @@ const C = {
   card: "#F0EAFF", cardBorder: "rgba(110,43,255,0.08)", numBg: "#6E2BFF",
   hoverBorder: "rgba(110,43,255,0.2)", hoverShadow: "0 0 0 1px rgba(110,43,255,0.2), 0 8px 32px rgba(110,43,255,0.1)",
 };
-const CHECKOUT_HOOK = "https://hook.eu2.make.com/3uenlk2qk3upaze45gdvwu9duhc39pq6", IVA_SLIDER_HOOK = "https://hook.eu2.make.com/3gfsvayh09jybrmv8glgo0prxvxghk6a";
+const CHECKOUT_HOOK = "https://hook.eu2.make.com/3uenlk2qk3upaze45gdvwu9duhc39pq6", IVA_SLIDER_HOOK = "https://empuzslozakbicmenxfo.supabase.co/functions/v1/slider-checkout";
 const PRICES = {
   core_mini: "price_1TRW63CSobSUMDpsb9WZX43S", core_starter: "price_1TRW64CSobSUMDpsj0fv4qcF",
   core_medium: "price_1TRW65CSobSUMDps9FLZFeWr", core_large: "price_1TRW66CSobSUMDpssplRetEW",
