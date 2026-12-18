@@ -1,8 +1,11 @@
-/* IvaBot cookie consent v4 — 18 Oct 2026: marketing consent also loads the Revshare affiliate script (program 6ad4aec4d6c2c9fb2801c367).
+/* IvaBot cookie consent v6 — 18 Dec 2026: visitors outside the EU/EEA, UK and Switzerland get
+   analytics (GA4 + Clarity) right away and can switch it off in the banner; marketing still waits for consent.
+   Region comes from Cloudflare's /cdn-cgi/trace; if it can't be read, the strict (opt-in) mode is used.
+   v4 — 18 Oct 2026 — 18 Oct 2026: marketing consent also loads the Revshare affiliate script (program 6ad4aec4d6c2c9fb2801c367).
    v5 — 15 Dec 2026: compact card in the bottom-left corner instead of a full-width bar.
    v3 — narrow bar across the bottom — 23 Aug 2026
-   Loads GA4, Clarity, Meta Pixel, Reddit Pixel and Revshare only after the visitor agrees.
-   Nothing in here runs a tracker before a choice is made.
+   EU/EEA/UK/CH: loads every tracker only after the visitor agrees.
+   Elsewhere: analytics runs by default (opt-out), marketing only after the visitor agrees.
 
    Public API:
      window.ivaCookieSettings()   reopens the preferences panel (wire to a footer link)
@@ -138,6 +141,38 @@
     if (choice.marketing) loadMarketing();
   }
 
+  function stopAnalytics() {
+    if (!loaded.analytics) return;
+    try {
+      window["ga-disable-" + GA_ID] = true;
+      gtag("consent", "update", { analytics_storage: "denied" });
+      if (window.clarity) window.clarity("stop");
+      console.log("[iva-consent] analytics stopped");
+    } catch (e) { console.warn("[iva-consent] could not stop analytics", e); }
+  }
+
+  /* ---------- region: strict opt-in for EU/EEA, UK, Switzerland ---------- */
+
+  var STRICT = ("AT BE BG HR CY CZ DK EE FI FR DE GR HU IE IT LV LT LU MT NL PL PT RO SK SI ES SE " +
+                "IS LI NO GB CH").split(" ");
+  var optOut = false;   /* true = analytics on by default for this visitor */
+
+  function detectRegion(done) {
+    var finished = false;
+    function finish(country) {
+      if (finished) return;
+      finished = true;
+      done(country);
+    }
+    setTimeout(function () { finish(null); }, 1500);
+    try {
+      fetch("/cdn-cgi/trace", { cache: "no-store" })
+        .then(function (r) { return r.ok ? r.text() : ""; })
+        .then(function (t) { var m = /(?:^|\n)loc=([A-Z]{2})/.exec(t || ""); finish(m ? m[1] : null); })
+        .catch(function () { finish(null); });
+    } catch (e) { finish(null); }
+  }
+
   /* ---------- conversion events ---------- */
 
   window.ivaTrackSignup = function () {
@@ -237,7 +272,7 @@
       '<input type="checkbox" checked disabled id="iva-cc-nec">' +
       '<label for="iva-cc-nec">Strictly necessary<span>Sign-in, your saved settings and payment security. The site cannot work without these.</span></label>'));
     opts.appendChild(el("div", { "class": "iva-cc-opt" },
-      '<input type="checkbox" id="iva-cc-ana"' + (current && current.analytics ? " checked" : "") + '>' +
+      '<input type="checkbox" id="iva-cc-ana"' + ((current ? current.analytics : optOut) ? " checked" : "") + '>' +
       '<label for="iva-cc-ana">Analytics<span>Google Analytics and Microsoft Clarity, including session recordings, so I can see which pages are used and where people get stuck.</span></label>'));
     opts.appendChild(el("div", { "class": "iva-cc-opt" },
       '<input type="checkbox" id="iva-cc-mkt"' + (current && current.marketing ? " checked" : "") + '>' +
@@ -249,11 +284,12 @@
     save.onclick = function () {
       var a = document.getElementById("iva-cc-ana").checked;
       var m = document.getElementById("iva-cc-mkt").checked;
+      if (!a) stopAnalytics();
       apply(write(a, m));
       close();
     };
     var none = el("button", { "class": "iva-cc-btn", type: "button" }, "Reject all");
-    none.onclick = function () { write(false, false); close(); };
+    none.onclick = function () { stopAnalytics(); write(false, false); close(); };
     row.appendChild(none);
     row.appendChild(save);
     root.appendChild(row);
@@ -267,14 +303,17 @@
 
     var text = el("div", { "class": "iva-cc-text" });
     text.appendChild(el("h2", null, "Cookies on IvaBot"));
-    text.appendChild(el("p", null,
-      'IvaBot uses cookies that keep you signed in, and, with your permission, cookies that measure how the site is used and which ads bring visitors. ' +
-      'Details are in the <a href="' + POLICY_URL + '">Privacy Policy</a>.'));
+    text.appendChild(el("p", null, optOut
+      ? 'IvaBot uses cookies that keep you signed in and analytics cookies that show how the site is used. ' +
+        'With your permission, it also uses cookies that measure which ads bring visitors. You can turn analytics off here. ' +
+        'Details are in the <a href="' + POLICY_URL + '">Privacy Policy</a>.'
+      : 'IvaBot uses cookies that keep you signed in, and, with your permission, cookies that measure how the site is used and which ads bring visitors. ' +
+        'Details are in the <a href="' + POLICY_URL + '">Privacy Policy</a>.'));
     root.appendChild(text);
 
     var row = el("div", { "class": "iva-cc-row" });
     var reject = el("button", { "class": "iva-cc-btn", type: "button" }, "Reject all");
-    reject.onclick = function () { write(false, false); close(); };
+    reject.onclick = function () { stopAnalytics(); write(false, false); close(); };
     var accept = el("button", { "class": "iva-cc-btn primary", type: "button" }, "Accept all");
     accept.onclick = function () { apply(write(true, true)); close(); };
     row.appendChild(reject);
@@ -298,11 +337,16 @@
   function start() {
     var choice = read();
     if (choice) { apply(choice); return; }
-    showBanner();
+    detectRegion(function (country) {
+      optOut = !!country && STRICT.indexOf(country) < 0;
+      console.log("[iva-consent] region " + (country || "unknown") + (optOut ? ", analytics on by default" : ", opt-in"));
+      if (optOut) loadAnalytics();
+      showBanner();
+    });
   }
 
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start);
   else start();
 
-  console.log("[iva-consent] v5 ready");
+  console.log("[iva-consent] v6 ready");
 })();
